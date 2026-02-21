@@ -1,0 +1,321 @@
+
+
+ 🔹 1. Linux Disk Management (Standard Partitions)
+
+ ✅ Scenario 1: Disk not visible
+
+A new disk is attached, but you don’t see it in `df -h`. What will you do?”
+
+
+ 🔹 Step-by-Step (What a Linux Admin does)
+
+
+ 🔸 Step 1: Check if disk is already visible
+        
+        lsblk
+
+        Purpose:
+        See if OS already detects the disk (e.g., `/dev/sdb`)
+
+
+ 🔸 Step 2: Check kernel logs
+
+    dmesg | grep -i sd
+
+    Purpose:
+    Check if kernel detected new disk
+    Look for errors or attachment messages
+
+
+ If disk is NOT visible
+
+
+ 🔸 Step 3: Rescan SCSI bus
+
+echo "- - -" > /sys/class/scsi_host/host/scan
+
+
+👉 OR (single host):
+
+echo "- - -" > /sys/class/scsi_host/host0/scan
+
+👉 Purpose:
+Force OS to detect newly attached disks (common in VM/cloud environments)
+
+
+
+ 🔸 Step 4: Verify again
+
+lsblk
+
+
+
+“I will check disk visibility using `lsblk` and `fdisk -l`. If not visible, I will verify kernel logs using `dmesg`. If the disk is still not detected, I will rescan the SCSI bus using `echo "- - -" > /sys/class/scsi_host/host/scan` and then recheck.”
+
+- - - meaning
+
+Scan ALL
+
+- (channel) → all channels
+
+- (target) → all targets
+
+- (LUN) → all logical units
+
+
+ 
+
+
+
+ ✅ Scenario 2: Partition full
+
+👉 “/var is 100% full, server is slow. How do you troubleshoot?”
+
+Expected:
+
+ `df -h`
+ `du -sh /var/`
+ Check logs: `/var/log`
+
+ for cleaning old log files)
+
+  journalctl --vacuum-time=7d
+  or
+  find /var/log -type f -mtime +7 -exec rm -f {} \;
+
+
+
+ ✅ Scenario 3: Mount not persistent
+
+👉 “Disk mounted, but after reboot it's gone”
+
+we do fstab entry 
+
+
+👉 If wrong entry in `/etc/fstab` → system boots into emergency mode
+
+ 🔹 What happens?
+ System fails to mount filesystem
+ Drops into emergency mode / rescue shell
+ You’ll see message like:
+  👉 “You are in emergency mode…”
+
+
+
+ ✅ Step-by-Step Fix
+
+    🔸 Step 1: Enter root password
+    🔸 Step 2: Remount root filesystem as read-write
+    By default it's read-only, so editing won’t work.
+    mount -o remount,rw /
+    🔸 Step 3: Open `/etc/fstab`
+    vi /etc/fstab
+    🔸 Step 4: Identify the wrong entry
+    Common mistakes:
+    Wrong UUID
+    Wrong filesystem type
+    Wrong mount point
+    Typo
+    👉 Example wrong entry:
+    UUID=wrong-id  /data  ext4  defaults  0 0
+    🔸 Step 5: Fix or comment it
+    👉 Option 1: Correct it
+    👉 Option 2 (quick fix): Comment it
+    UUID=wrong-id  /data  ext4  defaults  0 0
+    🔸 Step 6: Save and exit
+    `:wq` in vi
+    🔸 Step 7: Test (optional but best practice)
+    mount -a
+    👉 If no error → fix is correct
+    🔸 Step 8: Reboot system
+    reboot
+
+
+ 🔥 Interview Answer (Short & Perfect)
+“If a wrong entry in `/etc/fstab` causes emergency mode, I will log in with root, remount root filesystem as read-write using `mount -o remount,rw /`, edit `/etc/fstab` to fix or comment the incorrect entry, validate using `mount -a`, and then reboot.”
+
+
+
+ ✅ Scenario 4: mount failing issues 
+
+
+ 🔹 When do we use `fsck`?
+You use `fsck` in scenarios like:
+ 🚨 System crash / power failure
+ 🚨 Disk not mounting
+ 🚨 Filesystem corruption
+ 🚨 Read-only filesystem issue
+ 🚨 Boot failure due to disk errors
+
+ ⚠️ Important Rule (Very Important for Interview)
+
+👉 Never run fsck on a mounted filesystem ❌
+(It can corrupt data)
+
+✔ Always:
+ Unmount the filesystem
+
+---
+
+ ✅ Step-by-Step Process
+
+    🔸 Step 1: Identify filesystem
+    lsblk
+    Example:
+    /dev/sdb1
+    🔸 Step 2: Unmount filesystem
+    umount /dev/sdb1
+
+    🔸 Step 3: Auto fix errors (commonly used)
+    fsck -y /dev/sdb1
+
+    🔸 Step 4: Mount back
+    mount /dev/sdb1 /data
+
+
+ 🔹 If root filesystem is corrupted
+
+👉 You cannot unmount root (`/`) while system is running.
+
+ ✔ Solution:
+
+ Boot into emergency mode manuvally 
+
+how to into emergency mode manuvally ????
+
+ ✅ Method 1: From GRUB (Most Common)
+
+    🔸 Step 1: Reboot system
+                reboot
+    🔸 Step 2: Interrupt GRUB
+                When system starts:
+                Press `e` on the GRUB menu
+    🔸 Step 3: Edit kernel line
+    Find line starting with:
+    linux /vmlinuz...
+    At the end of that line, add:
+    systemd.unit=emergency.target
+    🔸 Step 4: Boot with changes
+    Ctrl + X
+    or
+    F10
+    🔸 Step 5: Enter root password
+    Give root password for maintenance
+
+
+ ✅ Method 2: From Running System
+
+If system is already up:
+systemctl isolate emergency.target
+
+
+ ✅ Method 3: Using Rescue Mode (Alternative)
+
+In GRUB, instead of emergency:
+systemd.unit=rescue.target
+
+
+👉 Difference:
+ `emergency` → minimal, no services
+ `rescue` → slightly more services
+
+ 🔥 What to do after entering?
+
+mount -o remount,rw /
+vi /etc/fstab
+
+
+ 🔥 Interview Answer (Perfect)
+
+“To boot into emergency mode, I interrupt GRUB, edit the kernel line, and add `systemd.unit=emergency.target`, then boot using Ctrl+X. This gives a minimal root shell to fix issues like fstab or filesystem corruption.”
+
+Yes 👍 — you can boot into emergency/rescue mode using ISO as well as directly via GRUB. Both are valid, and interviewers like when you mention both.
+
+
+
+ 🔹 1. Direct Method (GRUB) ✅
+
+👉 This is what we discussed earlier.
+
+ Edit GRUB → add:
+systemd.unit=emergency.target
+
+
+✔ Used when:
+ You still have access to GRUB
+ System is partially booting
+
+
+ 🔹 2. Using ISO (Very Important for Real Issues) 💿
+
+👉 Used when:
+ System is not booting at all
+ GRUB is corrupted
+ Root filesystem badly damaged
+
+
+ ✅ Step-by-Step (ISO Method)
+
+ 🔸 Step 1: Attach ISO
+ In:
+   VMware / VirtualBox → mount ISO
+   AWS/Azure → use recovery options
+   Physical server → boot from USB/CD
+
+ 🔸 Step 2: Boot from ISO
+
+👉 Select:
+Troubleshooting → Rescue a Red Hat Enterprise Linux system
+
+ 🔸 Step 3: Choose rescue option
+
+👉 Select:
+
+1) Continue (mount system under /mnt/sysimage)
+
+ 🔸 Step 4: Switch to your system
+
+chroot /mnt/sysimage
+👉 Now you are inside your actual system
+
+ 🔸 Step 5: Fix issue
+
+vi /etc/fstab
+fsck /dev/sda1
+
+ 🔸 Step 6: Exit and reboot
+
+exit
+reboot
+
+
+“Yes, we can boot into emergency mode either directly via GRUB by adding `systemd.unit=emergency.target`, or using an ISO in rescue mode. ISO is used when the system is not bootable, where we mount the root filesystem under `/mnt/sysimage` and use `chroot` to fix issues.”
+
+
+
+| Method | When to Use               |
+| ------ | ------------------------- |
+| GRUB   | System partially boots    |
+| ISO    | System not booting at all |
+
+
+
+
+
+
+---
+
+ 🔹 Filesystem-specific commands
+
+ For ext4:
+fsck.ext4 /dev/sdb1
+ For xfs:
+xfs_repair /dev/sdb1
+
+ `fsck` does NOT work on XFS
+ Use `xfs_repair`
+
+---
+
+ 🔥 Interview Answer (Perfect)
+“`fsck` is used to check and repair filesystem inconsistencies, typically after crashes or disk errors. Before running it, I ensure the filesystem is unmounted. Then I run `fsck -y /dev/device`. For root filesystem, I run it in emergency mode or force it during reboot. For XFS, I use `xfs_repair` instead of fsck.”
