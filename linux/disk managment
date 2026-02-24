@@ -63,33 +63,15 @@ Scan ALL
 - (LUN) → all logical units
 
 
- 
-
-
-
- ✅ Scenario 2: Partition full
-
-👉 “/var is 100% full, server is slow. How do you troubleshoot?”
-
-Expected:
-
- `df -h`
- `du -sh /var/`
- Check logs: `/var/log`
-
- for cleaning old log files)
-
-  journalctl --vacuum-time=7d
-  or
-  find /var/log -type f -mtime +7 -exec rm -f {} \;
-
 
 
  ✅ Scenario 3: Mount not persistent
 
 👉 “Disk mounted, but after reboot it's gone”
 
-we do fstab entry 
+we do fstab entry, 
+
+note: you know how to do it
 
 
 👉 If wrong entry in `/etc/fstab` → system boots into emergency mode
@@ -303,19 +285,290 @@ reboot
 
 
 
----
 
- 🔹 Filesystem-specific commands
 
- For ext4:
-fsck.ext4 /dev/sdb1
- For xfs:
-xfs_repair /dev/sdb1
+***** Scenario 1 :  create lvm partition from scartch
+============
+	step 1 : login to server and verify there is free disk if there is no free disk then we will request vmware team to attach new disk.
+	step 2 : convert disk as pv once after vmware team is confimed, the disk is attached to vm.
+		using pvcreate i will convert disk as pv
+			eg :pvcreate /dev/newdisk
+				pvcreate /dev/sdd
+	step 3 : create vg with newly created pv
+		vgcreate vgname /dev/sdd
+	step 4 : create lv with required size from vg
+		using lv create i will create lv
+		lvcreate -L required size and -n namefor lv and vgname
+		eg : lvcreate -L 10G -n lv001 vgname
+	step 5 : format that lv using mkfs command
+		mkfs.xfs /dev/vgname/lv001
+	step 6 : i will create directory and mount lv with newly created directory
+		mkdir /app1
+		mount /dev/vg/lv001 /app1
+	step 7 : finally add partition details in /etc/fstab file
+		/dev/vg/lv001   /app1     xfs        defaults       1  1 
 
- `fsck` does NOT work on XFS
- Use `xfs_repair`
 
----
+***** Scenario 2 :How to extend partition space in lvm method
+=============================================
+	step 1 : verify enough space is availabe in volume group
+		suppose ask was 10 gb to extend so and so partition.
+			so we have to verify is 10 GB space is available or not in volume group.
+		vgs
+	
+	true : if there is enough space in vg then stright away extend partition space using lvextend command.
+		lvextend -L +8G absolute path of lv like /dev/vg/lv -r
+	false: if there is no enough space in vg then we have to open case with vmware team for new disk and then convert disk as pv and add it into vg.
+			we will open case with vmware team for new disk.
+				here i will mention disk size and server name 
+		will login to server and verify is the new disk is connected , if disk is connected then i will convert disk as pv using pvcreate command.
+			eg : pvcreate /dev/sde
+		now i will extend vg space with new pv
+			vgextend vgname /dev/sde
+		now we have enough space in vg so i can extend lv space using lvextend command
+	
+			lvextend -L +requiredsize absolute path of lv and -r
+	-L labeling the size
+	-r resize2fs
 
- 🔥 Interview Answer (Perfect)
-“`fsck` is used to check and repair filesystem inconsistencies, typically after crashes or disk errors. Before running it, I ensure the filesystem is unmounted. Then I run `fsck -y /dev/device`. For root filesystem, I run it in emergency mode or force it during reboot. For XFS, I use `xfs_repair` instead of fsck.”
+
+	
+***** How to reduce partition space
+
+	we can reduce partition if partition is created with ext4
+		we can not reduce partition space if partition is created with xfs but there is alternative procedure to reduce space in xfs also.
+
+reduce partition space which is created with the ext4
+======================================
+
+   1. verify mount point 
+	2. unmount the partition
+	3. do fsck check for the partition
+	4. resize fs for the partition
+   5. reduce lvm partition
+	6. mount it
+
+	step 1 : make sure no one using partition or none of the processes are running from mount point
+		using fuser and lsof commands i will identify which are the users and what processes are running in partition
+			fuser -v /db1
+				file system users this command helps to identify which users are inside partition.
+			lsof +D /db1
+				list out opened files in partition
+***** how to identify which are the processes are running inside partition?
+		fuser -v /db1
+		or 
+		lsof +D /db1
+
+	how to kill processes which are running inside partition
+			fuser -vik /db1
+		-v verbose
+		-i interactive
+		-k kill
+			or
+		kill -9 processid
+
+	step 2 : umount the partition
+		umount /db1
+
+	step 3 : arrange the sectors properly
+		e2fsck -f /dev/vg/lv
+	step 4 : resize the lv size
+			resize2fs /dev/dbvg/dblv01 600M
+		current size of lv is 1 GB in that adjusting lv size to 600 MB, 412 MB is releasing to vg.
+			resize2fs means resize fs to 600 mb remaining space releasing to vg.
+
+		eg : lv size 100 GB in that i want to take out 30 gb
+			resize2fs /dev/dbvg/dblv01 70G
+	step 5 : reduce the lv space
+		lvreduce -L -400M /dev/dbvg/dblv01
+			yes/no
+				yes
+	step 6 : mount the partition
+		mount /dev/dbvg/dblv01 /db1
+
+	df -hT
+
+
+reduce partition space which is created with the xfs
+=====================================
+
+directly reduce not possible for xfs file system. so we have to follow below procedure to reduce partition space
+	1. backup the partition space using (xfsdump) 
+	2. unmount the partition
+	3. delete the partition
+	4. Create partition with new size
+	5. mount it
+	6. restore the data which we backed up in step 1.
+
+
+Step 1 : backup the partition
+	xfsdump -l 0 -f /tmp/oracledb1.img /oracledb1
+	
+Step 2 : unmount the partition
+	umount /oracledb1
+step 3 : remove the lv
+	lvremove -f /dev/dbvg/oraclelv01
+step 4 : create lv with new size
+	lvcreate -L 1.5G -n oraclelv01 dbvg
+	mkfs.xfs /dev/dbvg/oraclelv01
+step 5 : mount it
+	mount /dev/dbvg/oraclelv01 /oracledb1
+step 6 : restore the data which we backuped in step 1
+	xfsrestore -f /tmp/oracledb1.img /oracledb1
+
+
+
+
+
+
+note: 
+
+extend: xfs file system
+	lvextend -L +1G /dev/dbvg/oraclelv01 
+	xfs_growfs /dev/dbvg/oraclelv01
+		or
+	lvextend -L +1G /dev/dbvg/oraclelv01 -r
+
+
+extend: ext4 or ext3
+	lvextend -L +1G /dev/dbvg/oraclelv01
+	resize2fs /dev/dbvg/oraclelv01
+		or
+	lvextend -L +1G /dev/dbvg/oraclelv01 -r
+
+
+**********imp
+very common Linux issue—filesystem shows 100% full, but you can still see free space when checking manually.
+
+
+1. First: Verify the mismatch
+   df -h
+   du -sh /*
+
+df → shows 100% used
+du → shows less usage than expected
+Then you have a hidden space consumption issue
+
+Common Root Causes (with fixes) 
+1. Deleted files still in use (MOST COMMON) : A process is holding a file open even after deletion.
+File is deleted from filesystem
+But process still holds it → space not freed
+
+
+Check:
+lsof | grep deleted
+
+fix:
+kill -9 <PID>
+
+
+2. Reserved blocks (ext4 filesystem) :" Linux reserves ~5% space for root."
+
+Check:
+tune2fs -l /dev/sdX | grep Reserved
+
+Fix (reduce reservation):
+tune2fs -m 1 /dev/sdX
+
+
+3. Inode exhaustion (df -i) : Even if space exists, inodes may be full.
+
+Check:
+df -i
+
+Fix:
+Clean small files (logs, temp, cache)
+
+
+difference between XFS & EXT4 :
+==============================
+
+EXT4 is a general-purpose filesystem suitable for small to medium workloads and supports both grow and shrink.
+XFS is a high-performance filesystem optimized for large files and parallel I/O, supports only grow (not shrink), and is the default in modern RHEL systems.
+
+
+| Feature              | EXT4                     | XFS                               |
+| -------------------- | ------------------------ | --------------------------------- |
+| Performance          | Good (small files)       | Excellent (large files, high I/O) |
+| Max file system size | ~1 EB                    | ~8 EB                             |
+| File size limit      | ~16 TB                   | ~8 EB                             |
+| Shrink support       | ✅ Yes                    | ❌ No                              |
+| Grow support         | ✅ Yes                    | ✅ Yes                             |
+| Journaling           | Metadata + optional data | Metadata only                     |
+| Fragmentation        | Can happen               | Very low                          |
+| Default in RHEL      | Older versions           | RHEL 7+                           |
+| Recovery tools       | e2fsck                   | xfs_repair                        |
+
+
+
+Your application is slow. CPU and memory look fine, but disk I/O seems high. How will you troubleshoot?”
+
+Step 1: Confirm it’s really disk I/O issue
+
+top
+
+Look for:
+%wa (I/O wait)
+If %wa > 20–30% → strong indication of disk bottleneck
+
+Step 2: Check disk utilization
+
+iostat -x 1 5
+
+Focus on:
+%util → if 100% → disk fully busy
+await → high = latency issue
+svctm → service time
+
+High await + high %util → disk saturation
+
+Step 3: Identify which process is causing I/O
+
+iotop
+
+note:
+Which process is reading/writing heavily
+
+
+Step 4: Find which files/directories are heavy
+
+lsof | grep <process>
+
+
+
+
+
+Common Root Causes (Real Production)
+
+1. Log file flooding: App writing huge logs continuously
+Fix:
+truncate -s 0 /var/log/app.log
+2. Too many small files
+Causes inode & IOPS pressure
+Fix:
+Cleanup temp/cache directories
+3.Slow disk (HDD vs SSD)
+Workload exceeds disk capability
+Fix:
+Move to SSD / better storage class
+4.Swap usage (hidden I/O)
+free -m
+If swap high → memory issue → causing disk I/O
+6.Backup or cron job running
+crontab -l
+
+
+Immediate Mitigation (What you say in interview)
+
+1. Kill or throttle heavy process
+
+kill -STOP <PID>
+
+2. Reduce I/O priority:
+
+ionice -c3 -p <PID>
+
+
+First, I check CPU using top and confirm high I/O wait. Then I use iostat -x to check disk utilization and latency. If %util is near 100% and await is high, I confirm disk bottleneck. Next,
+ I identify the process using iotop or pidstat. Then I check which files or directories are causing high I/O using du or lsof. I also verify if swap usage or background jobs are contributing. 
+ Finally, I mitigate by stopping or tuning the process, cleaning logs, or optimizing storage.
