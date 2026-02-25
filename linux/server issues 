@@ -1,0 +1,239 @@
+
+server down/unreachable ec2/gcp/azure-vm/physical-server/vmware-vm's
+server is in hung/freeze state or server is verly slow 
+server is getting reboot automatically 
+
+=====================
+
+ ✅ 1. Start with Clarification (Very Important in Interview)
+
+First, clarify the issue:
+
+ Is the server completely unreachable or just slow?
+ Is it network issue or system issue?
+ Is it happening for one server or multiple?
+ Any recent changes (patching, deployment, config change)?
+
+👉 This shows problem understanding mindset
+
+
+
+ ✅ 2. Check Server Reachability
+
+ Step 1: Basic Connectivity
+
+ping <server-ip>
+
+
+ ❌ No response → Network / firewall / server down
+ ✅ Response → Server is reachable
+
+
+
+ Step 2: Check Port Accessibility
+
+
+nc -zv <ip> 22
+ or
+telnet <ip> 22
+
+
+ ❌ Port closed → SSH/service issue
+ ✅ Open → Server reachable, problem inside
+
+
+
+ ✅ 3. If Server is NOT Reachable
+
+ Check from Cloud/Infra Side:
+
+ 🌐 Cloud (EC2 / Azure / GCP)
+
+ Instance state (running/stopped)
+ Security Groups / NSG rules
+ Route tables
+ Public IP attached?
+ Serial console / instance screenshot
+
+👉 Example:
+
+ AWS → EC2 Console → "Get system log"
+ Azure → Boot diagnostics
+ GCP → Serial console logs
+
+
+
+ 🖥 VMware / Physical
+
+ Check hypervisor console
+ Is VM powered ON?
+ Any hardware alert (disk/CPU)?
+
+
+
+ ✅ 4. If Server is Reachable but Slow / Hung
+
+ Step 1: Check System Load
+
+uptime
+top
+htop
+
+
+Look for:
+
+ High CPU usage
+ Load average > CPU cores
+
+
+
+ Step 2: Check Memory
+
+```bash
+free -m
+vmstat 1
+```
+
+ High swap usage → Memory bottleneck
+
+
+
+ Step 3: Check Disk Usage
+
+```bash
+df -h
+du -sh /
+```
+
+ Disk full → system hangs
+
+
+
+ Step 4: Check I/O Wait
+
+```bash
+iostat -x 1
+```
+
+ High `%iowait` → Disk issue
+
+
+
+ Step 5: Check Processes
+
+```bash
+ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%cpu | head
+```
+
+ Identify runaway processes
+
+
+
+ ✅ 5. If Server is Hung / Frozen
+
+ Try:
+
+ SSH login
+ Console login (cloud/VMware)
+
+If not responding:
+
+ Use SysRq keys (Linux magic keys)
+ Check kernel logs after recovery
+
+
+
+ Check Logs:
+
+dmesg
+journalctl -xe
+
+
+Look for:
+
+ Kernel panic
+ OOM killer
+ Disk errors
+
+
+
+ ✅ 6. If Server is Rebooting Automatically
+
+ Step 1: Check Uptime History
+
+last reboot
+who -b
+
+
+
+
+ Step 2: Check Logs
+
+```bash
+journalctl -b -1
+```
+
+Look for:
+
+ Kernel panic
+ OOM kill
+ Hardware failure
+
+
+
+ Step 3: Common Causes
+
+ OOM (Out of Memory)
+ Kernel panic
+ Hardware issues
+ Cron jobs / scripts
+ Cloud auto-recovery settings
+
+
+
+ ✅ 7. Check Resource Limits & Services
+
+```bash
+ulimit -a
+systemctl status <service>
+systemctl list-units --failed
+```
+
+
+
+ ✅ 8. Check Network Issues
+
+```bash
+ip a
+netstat -tulnp
+ss -tulnp
+```
+
+ Interface down?
+ Port not listening?
+
+
+
+ ✅ 9. Preventive Actions (Interview Bonus ⭐)
+
+ Enable monitoring (CPU, memory, disk)
+ Configure alerts
+ Log rotation
+ Proper capacity planning
+ Auto-scaling (cloud)
+ Patch management
+
+
+
+
+
+
+
+
+> "First, I will check whether the server is reachable using ping and SSH.
+> If not reachable, I will verify cloud or infrastructure-level issues like instance state, network rules, or hypervisor status.
+> If reachable but slow, I will check CPU, memory, disk, and I/O using tools like top, free, df, and iostat.
+> If the server is hung, I will check logs using dmesg and journalctl.
+> If it is rebooting automatically, I will analyze reboot history and logs to identify kernel panic, OOM, or hardware issues.
+> Finally, I will implement monitoring and preventive measures."
+

@@ -1,0 +1,62 @@
+
+
+Handling Terraform drift is a very common interview topic, especially for DevOps / IaC roles. A strong answer should cover what drift is, how to detect it,
+
+⸻
+
+✅ Interview Answer (Clear & Structured)
+
+Terraform drift occurs when the real infrastructure differs from the state file, it may happens due to manuval changes or enxteral process 
+⸻
+
+1. Detecting Drift
+	•	Run:
+        terraform plan
+
+
+	•	Terraform compares:
+	•	State file
+	•	Actual infrastructure (via provider APIs)
+	•	Configuration code
+	•	If differences exist → drift is detected.
+
+⸻
+
+🛠️ 2. Handling / Fixing Drift
+
+Option 1: Reconcile using Terraform (Preferred)
+
+Identify difference between Terraform code and existing resource
+Update Terraform code with correct config
+terraform init
+terraform plan
+terraform apply
+
+
+Option 2: Accept the Drift (Update State)
+	•	If manual change is intentional:
+	•	Update Terraform code to match real infra
+	•	Or import resource:
+
+terraform import <resource> <id>
+
+what is terraform import ?? It is used to bring existing infrastructure (created outside Terraform) into Terraform state management.
+
+
+Important Clarification (You Missed This)
+
+👉 terraform import does NOT fix drift for existing resources
+
+Why?
+Import only links state ↔ real infra
+It does NOT update Terraform code
+It does NOT detect config differences
+
+
+Preventing Terraform Drift (Clear Explanation) :
+===============================================
+
+Terraform drift prevention is about ensuring all infrastructure changes happen only through Terraform, not manually.
+
+Terraform drift can be prevented by avoiding manual changes, enforcing IAM restrictions, using CI/CD pipelines for all infrastructure changes, detecting drift using terraform plan -detailed-exitcode, and storing state in a remote backend like S3 with DynamoDB locking.
+
