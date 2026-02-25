@@ -1,0 +1,135 @@
+A strong interview answer on state locking should explain the concept, why it matters, how it’s implemented, and security aspects.
+
+⸻
+
+✅ 1. What is Terraform State Locking?
+
+State locking is a mechanism that prevents multiple users or processes from modifying the Terraform state file at the same time.
+	•	When one user runs terraform apply, the state is locked
+	•	Other users must wait until the lock is released
+
+⸻
+
+🎯 2. Why Do We Need State Locking?
+
+Without locking:
+	•	❌ Multiple users can run apply simultaneously
+	•	❌ State file can become corrupted
+	•	❌ Resources may be duplicated or deleted unintentionally
+
+Example:
+
+Two engineers run terraform apply at the same time → both try to modify same resource → inconsistent infrastructure
+
+⸻
+
+⚙️ 3. How State Locking Works
+	•	Terraform backend manages locking
+	•	When operation starts:
+	•	Lock is acquired
+	•	When operation completes:
+	•	Lock is released
+
+If lock exists:
+
+Error: Error acquiring the state lock
+
+
+⸻
+
+🛠️ 4. How to Configure State Locking
+
+🔹 Example: AWS S3 Backend with DynamoDB
+
+Terraform itself doesn’t lock S3 directly → uses DynamoDB table
+
+⸻
+
+Step 1: Create DynamoDB Table
+	•	Table name: terraform-lock
+	•	Primary key: LockID (String)
+
+⸻
+
+Step 2: Configure Backend
+
+terraform {
+  backend "s3" {
+    bucket         = "my-terraform-state-bucket"
+    key            = "dev/terraform.tfstate"
+    region         = "us-east-1"
+    dynamodb_table = "terraform-lock"
+    encrypt        = true
+  }
+}
+
+
+⸻
+
+Step 3: Initialize
+
+terraform init
+
+
+⸻
+
+🔹 Other Backends with Locking
+	•	Terraform Cloud → built-in locking
+	•	Azure Blob → native locking
+	•	GCS → supports locking
+
+⸻
+
+🔐 5. Security in State Locking
+
+Key Security Controls:
+
+✅ Access Control
+	•	Restrict DynamoDB & S3 access using IAM
+	•	Only CI/CD or authorized users can modify state
+
+⸻
+
+✅ Encryption
+	•	S3 encryption (AES-256 / KMS)
+	•	DynamoDB encryption (default enabled)
+
+⸻
+
+✅ Least Privilege
+	•	Grant only required permissions:
+	•	GetObject, PutObject (S3)
+	•	GetItem, PutItem (DynamoDB)
+
+⸻
+
+✅ Audit & Monitoring
+	•	Enable:
+	•	CloudTrail (track access)
+	•	S3 access logs
+
+⸻
+
+✅ Prevent Manual Unlock Misuse
+	•	Avoid frequent use of:
+
+terraform force-unlock
+
+
+	•	Only use in failure scenarios
+
+⸻
+
+⚠️ 6. Common Issues
+	•	Lock not released → due to failed run
+	•	Solution:
+
+terraform force-unlock <LOCK_ID>
+
+
+
+⸻
+
+⭐ 7. Best Interview Summary
+
+“State locking ensures that only one Terraform operation modifies the state at a time, preventing corruption and race conditions. It is typically implemented using backend mechanisms like DynamoDB for S3. Proper IAM policies, encryption, and audit logging should be enabled to secure the locking mechanism.”

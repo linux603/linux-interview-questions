@@ -1,0 +1,31 @@
+A strong interview answer on Terraform lifecycle should explain both:
+	1.	Terraform workflow lifecycle
+	2.	lifecycle meta-argument (important for control of resources)
+
+⸻
+
+✅ 1. Terraform Workflow Lifecycle
+
+This is the standard flow Terraform follows:
+
+🔄 Steps:
+	1.	Write Configuration
+	•	Define resources in .tf files
+	2.	Initialize
+            terraform init
+
+	•	Downloads providers
+	•	Configures backend
+
+	3.	Plan
+            terraform plan
+	•	Shows what will change
+
+	4.	Apply
+            terraform apply
+	•	Creates/updates infrastructure
+
+	5.	Destroy (if needed)
+            terraform destroy
+
+

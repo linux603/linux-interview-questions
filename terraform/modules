@@ -1,0 +1,89 @@
+
+
+✅ What is a Terraform Module?
+
+A Terraform module is a collection of .tf files grouped together to create reusable infrastructure components.
+
+👉 In simple terms:
+Module = reusable Terraform code
+	•	The root module → main working directory
+	•	Child modules → reusable components
+
+⸻
+
+🎯 Why Do We Use Modules?
+
+Key Reasons:
+
+✅ Reusability
+	•	Write once, use multiple times
+(e.g., VPC, EC2, RDS)
+
+⸻
+
+✅ Standardization
+	•	Enforce consistent infrastructure patterns
+
+⸻
+
+✅ Maintainability
+	•	Break large configs into smaller pieces
+
+⸻
+
+✅ Collaboration
+	•	Teams can reuse shared modules
+
+⸻
+
+✅ Scalability
+	•	Easier to manage complex environments
+
+⸻
+
+⚙️ Simple Example
+
+⸻
+
+🔹 1. Create a Module
+
+Folder structure:
+
+modules/
+  ec2/
+    main.tf
+    variables.tf
+    outputs.tf
+
+
+⸻
+
+modules/ec2/main.tf
+
+resource "aws_instance" "this" {
+  ami           = var.ami
+  instance_type = var.instance_type
+}
+
+
+⸻
+
+modules/ec2/variables.tf
+
+variable "ami" {}
+variable "instance_type" {}
+
+
+⸻
+
+⸻
+
+🔹 2. Use the Module (Root Module)
+
+module "ec2_instance" {
+  source         = "./modules/ec2"
+  ami            = "ami-123456"
+  instance_type  = "t2.micro"
+}
+
+
